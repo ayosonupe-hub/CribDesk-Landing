@@ -19,11 +19,11 @@ const bodyFont = Inter({
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: "CribDesk — A little more possible",
+  title: "CribDesk — Built around the agent",
   description:
     "You show the homes. Build the relationships. Let your AI co-agent help with what comes next. Join the CribDesk waitlist.",
   openGraph: {
-    title: "CribDesk — A little more possible",
+    title: "CribDesk — Built around the agent",
     description:
       "Respond to leads, capture showings and write listing content in your voice.",
     type: "website",

@@ -9,6 +9,7 @@
   max-width: none;
   max-height: none;
   overflow: hidden;
+  touch-action: pinch-zoom;
   background: #e9e7e2;
   color: #173f31;
   font-family: var(--font-body), sans-serif;
@@ -93,42 +94,47 @@
 }
 .exit {
   position: absolute;
-  top: max(28px, env(safe-area-inset-top));
-  right: max(32px, env(safe-area-inset-right));
+  top: 45%;
+  right: max(3vw, 24px, env(safe-area-inset-right));
+  transform: translateY(-50%);
   z-index: 4;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 13px 19px;
-  border: 1px solid #ffffffb3;
-  border-radius: 100px;
-  background: #fffffff2;
-  color: #173f31;
-  box-shadow: 0 3px 18px #142a2420;
-  font-size: 13px !important;
-}
-.exit:hover {
-  background: #fff;
-}
-.place {
-  position: absolute;
-  top: 32px;
-  left: 36px;
-  z-index: 2;
-  pointer-events: none;
   display: grid;
-  gap: 8px;
+  place-items: center;
+  width: clamp(64px, 8vw, 108px);
+  aspect-ratio: 1;
+  padding: 0;
+  border: 1px solid #ffffff80;
+  border-radius: 50%;
+  background: #ffffff1f;
+  backdrop-filter: blur(5px);
+  color: #173f31;
+  box-shadow: 0 4px 24px #173f310a;
+  animation: exitReveal 650ms ease both;
+  transition:
+    background 250ms ease,
+    border-color 250ms ease;
 }
-.place span {
-  font-size: 10px;
-  letter-spacing: 0.16em;
-  font-weight: 600;
+.exit svg {
+  width: 30px;
+  height: 30px;
+  stroke-width: 1.5;
+  transition: translate 250ms ease;
 }
-.place strong {
-  font-family: var(--font-display);
-  font-size: 28px;
-  font-weight: 500;
-  letter-spacing: -0.035em;
+.exit:hover,
+.exit:focus-visible {
+  background: #ffffff45;
+  border-color: #ffffffcc;
+}
+.exit:hover svg {
+  translate: 2px -2px;
+}
+@keyframes exitReveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 .conversation {
   position: absolute;
@@ -142,7 +148,7 @@
   border: 1px solid #fff;
   border-radius: 18px;
   box-shadow: 0 14px 45px #213b3020;
-  cursor: pointer;
+  pointer-events: none;
 }
 .conversation::before {
   content: "";
@@ -192,56 +198,6 @@
   margin-top: 15px;
   font-size: 11px;
   color: #627569;
-}
-.stageControls {
-  position: absolute;
-  z-index: 3;
-  bottom: max(28px, env(safe-area-inset-bottom));
-  left: 50%;
-  width: min(760px, calc(100% - 64px));
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-}
-.stageControls > button {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  border: 0;
-  border-radius: 100px;
-  background: #ffffffe3;
-  color: #32533c;
-  padding: 11px 15px;
-  font-size: 12px;
-}
-.frameSteps {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex: 1;
-  max-width: 270px;
-}
-.frameSteps button {
-  border: 0;
-  padding: 15px 0;
-  flex: 1;
-  background: transparent;
-}
-.frameSteps button span {
-  display: block;
-  width: 100%;
-  height: 4px;
-  border-radius: 10px;
-  background: #ffffffc4;
-  box-shadow: 0 1px 5px #173f3130;
-}
-.frameSteps button[aria-current="step"] span {
-  background: #173f31;
-}
-.frameSteps button[data-complete="true"] span {
-  background: #759589;
 }
 .loading,
 .fallback {
@@ -339,20 +295,11 @@
     mask-image: linear-gradient(transparent, #000 8%, #000 86%, transparent);
   }
   .exit {
-    top: max(16px, env(safe-area-inset-top));
-    right: 16px;
-    font-size: 11px !important;
-    padding: 11px 13px;
-  }
-  .place {
-    top: 30px;
-    left: 16px;
-  }
-  .place span {
-    font-size: 8px;
-  }
-  .place strong {
-    display: none;
+    top: auto;
+    bottom: max(8svh, 24px, env(safe-area-inset-bottom));
+    right: max(24px, env(safe-area-inset-right));
+    transform: none;
+    width: 64px;
   }
   .conversation {
     width: 73%;
@@ -385,15 +332,6 @@
   .captionMeta {
     font-size: 10px;
   }
-  .stageControls {
-    width: calc(100% - 32px);
-    gap: 10px;
-    bottom: max(24px, env(safe-area-inset-bottom));
-  }
-  .stageControls > button {
-    font-size: 10px;
-    padding: 9px 11px;
-  }
 }
 @media (max-height: 500px) and (min-width: 701px) {
   .conversation {
@@ -403,9 +341,6 @@
   }
   .conversation p {
     font-size: 22px;
-  }
-  .stageControls {
-    bottom: 15px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

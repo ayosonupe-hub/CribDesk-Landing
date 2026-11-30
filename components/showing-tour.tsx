@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
-import { ArrowLeft, ChevronRight, Pause, Play } from "lucide-react";
+import { ArrowUpRight, ChevronRight } from "lucide-react";
 import { showingFrames } from "./showing-tour-data";
 import styles from "./showing-tour.module.css";
 
@@ -18,10 +18,12 @@ export default function ShowingTour({
   onClose: () => void;
 }) {
   const modal = useRef<HTMLDialogElement>(null);
-  const [frame, setFrame] = useState(0);
-  const [paused, setPaused] = useState(false);
+  const [{ frame, completed }, setTour] = useState({
+    frame: 0,
+    completed: false,
+  });
   const [ready, setReady] = useState(false);
-  const still = motionOff || paused;
+  const still = motionOff;
   const current = showingFrames[frame];
   const lastFrame = showingFrames.length - 1;
 
@@ -32,9 +34,7 @@ export default function ShowingTour({
     const overflow = document.body.style.overflow;
     element.showModal();
     document.body.style.overflow = "hidden";
-    element
-      .querySelector<HTMLButtonElement>("[data-exit]")
-      ?.focus({ preventScroll: true });
+    element.focus({ preventScroll: true });
     return () => {
       element.close();
       document.body.style.overflow = overflow;
@@ -49,7 +49,14 @@ export default function ShowingTour({
       clearTimeout(timer);
       if (document.hidden) return;
       timer = setTimeout(
-        () => setFrame((value) => Math.min(value + 1, lastFrame)),
+        () =>
+          setTour((value) => {
+            const next = Math.min(value.frame + 1, lastFrame);
+            return {
+              frame: next,
+              completed: value.completed || next === lastFrame,
+            };
+          }),
         8500,
       );
     };
@@ -61,18 +68,80 @@ export default function ShowingTour({
     };
   }, [frame, still, ready, lastFrame]);
 
+  // Frames can only advance sequentially, so reaching the last one means
+  // every slide has been shown. Keep the exit available if they loop around.
   const advance = () => {
-    setFrame((value) => (value + 1) % showingFrames.length);
+    if (!ready) return;
+    setTour((value) => {
+      const next = (value.frame + 1) % showingFrames.length;
+      return { frame: next, completed: value.completed || next === lastFrame };
+    });
   };
-  const chooseFrame = (index: number) => {
-    setFrame(index);
-  };
+
+  useEffect(() => {
+    const element = modal.current;
+    if (!element) return;
+    let touch: { x: number; y: number } | null = null;
+    const wheel = (event: WheelEvent) => {
+      // Respond to intent, not actual page movement: the modal locks scrolling.
+      // Trackpads can emit tiny or diagonal deltas, so do not threshold them.
+      if (!element.open || event.ctrlKey || event.deltaY <= 0) return;
+      event.preventDefault();
+      onClose();
+    };
+    const touchStart = (event: TouchEvent) => {
+      touch =
+        event.touches.length === 1
+          ? { x: event.touches[0].clientX, y: event.touches[0].clientY }
+          : null;
+    };
+    const touchMove = (event: TouchEvent) => {
+      if (!element.open || !touch || event.touches.length !== 1) return;
+      const dx = event.touches[0].clientX - touch.x;
+      const dy = event.touches[0].clientY - touch.y;
+      // Swiping upward is the touch equivalent of scrolling down the page.
+      if (dy < -16 && -dy > Math.abs(dx)) {
+        event.preventDefault();
+        touch = null;
+        onClose();
+      }
+    };
+    // Capture before the full-screen button, image, or dialogue receives it.
+    // Register only while the showing is mounted; never intercept the main page.
+    window.addEventListener("wheel", wheel, { passive: false, capture: true });
+    element.addEventListener("touchstart", touchStart, {
+      passive: true,
+      capture: true,
+    });
+    element.addEventListener("touchmove", touchMove, {
+      passive: false,
+      capture: true,
+    });
+    return () => {
+      window.removeEventListener("wheel", wheel, true);
+      element.removeEventListener("touchstart", touchStart, true);
+      element.removeEventListener("touchmove", touchMove, true);
+    };
+  }, [onClose]);
   return (
     <dialog
       ref={modal}
       className={styles.dialog}
       data-still={still}
       aria-label="Inside a CribDesk showing"
+      tabIndex={-1}
+      onKeyDown={(event) => {
+        if (["ArrowDown", "PageDown", "End"].includes(event.key)) {
+          event.preventDefault();
+          onClose();
+        } else if (
+          event.target === event.currentTarget &&
+          ["Enter", " "].includes(event.key)
+        ) {
+          event.preventDefault();
+          advance();
+        }
+      }}
       onCancel={(event) => {
         event.preventDefault();
         onClose();
@@ -91,25 +160,25 @@ export default function ShowingTour({
           </div>
         )}
         <div className={styles.entryWash} aria-hidden="true" />
-        <div className={styles.place}>
-          <span>ILLUSTRATIVE SHOWINGS</span>
-          <strong>{current.scene}</strong>
-        </div>
         <button
           className={styles.advanceSurface}
           onClick={advance}
-          aria-label={
-            frame === lastFrame ? "Replay the showing" : "Next showing frame"
-          }
+          aria-label="Next showing frame"
           disabled={!ready}
         />
-        <button data-exit onClick={onClose} className={styles.exit}>
-          <ArrowLeft size={16} /> Leave the home
-        </button>
+        {completed && (
+          <button
+            onClick={onClose}
+            className={styles.exit}
+            aria-label="Return to the website"
+            title="Return to the website"
+          >
+            <ArrowUpRight aria-hidden="true" />
+          </button>
+        )}
         <div
           className={styles.conversation}
           key={frame}
-          onClick={advance}
           data-tail={current.tail}
           data-mobile-tail={current.mobileTail}
           style={
@@ -133,41 +202,9 @@ export default function ShowingTour({
           </div>
           <p>“{current.words}”</p>
           <span className={styles.advanceHint}>
-            {frame === lastFrame
-              ? "Click to watch again"
-              : "Click the picture to continue"}
+            Click the picture to continue
             <ChevronRight size={14} />
           </span>
-        </div>
-        <div className={styles.stageControls}>
-          <button
-            disabled={motionOff}
-            onClick={() => setPaused(!paused)}
-            aria-pressed={still}
-          >
-            {still ? <Play size={13} /> : <Pause size={13} />}
-            {motionOff
-              ? "Reduced motion"
-              : paused
-                ? "Resume tour"
-                : "Pause tour"}
-          </button>
-          <div className={styles.frameSteps} aria-label="Showing frames">
-            {showingFrames.map((_, index) => (
-              <button
-                key={index}
-                aria-label={`Show frame ${index + 1}`}
-                aria-current={frame === index ? "step" : undefined}
-                data-complete={index < frame}
-                onClick={() => chooseFrame(index)}
-              >
-                <span />
-              </button>
-            ))}
-          </div>
-          <button onClick={advance} disabled={!ready}>
-            {frame === lastFrame ? "Replay" : "Next"} <ChevronRight size={14} />
-          </button>
         </div>
       </div>
     </dialog>

@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import { LandingPage } from "@/components/landing-page";
+import { StudioLanding } from "@/components/studio/studio-landing";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/" },
 };
 
 export default function Home() {
-  return <LandingPage />;
+  return <StudioLanding />;
 }

@@ -10,7 +10,7 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Open http://localhost:3000. **Submitting a form uses the configured backend and can create a real signup and send its welcome email.** The old local JSON database and Upstash integration are no longer used. No login credentials or API keys are needed.
+Open http://localhost:9000. Both `npm run dev` and `npm start` use port 9000. **Submitting a form uses the configured backend and can create a real signup and send its welcome email.** The old local JSON database and Upstash integration are no longer used. No login credentials or API keys are needed.
 
 ## Configuration
 
@@ -21,7 +21,7 @@ The browser calls the landing page's `/api/waitlist` server route because the up
 
 ## Waitlist flow
 
-- Both signup forms send `email`, a hidden `website` honeypot, `source: landing-page`, the optional inviter `ref`, and any standard UTM query parameters.
+- Landing-page waitlist buttons lead to the inline signup form. The signup form sends `email`, a hidden `website` honeypot, `source: landing-page`, the optional inviter `ref`, and any standard UTM query parameters.
 - The API handles duplicate emails and referral credits. New signups return 201; existing signups return 200 and retain their code.
 - `/early/[code]` is the waitlist invite landing page. `/join/[code]` remains a compatibility alias for earlier landing links. `?ref=CODE` is also supported.
 - `/joined?code=CODE` reads the member's position, invite count, boost, rewards, and unlocked milestones from the API.
@@ -49,11 +49,8 @@ npm run build
 
 The integration test starts an isolated local mock API and Next.js server. It checks the real route handler without creating signups or sending email on the live backend.
 
-### Store badge artwork
+### Website design
 
-The native-app section uses unmodified official badges, displayed beneath the “Coming soon” label:
+The main landing page uses `components/studio/studio-landing.tsx` and its scoped styles. The hero automatically cycles through real showing photographs and dialogue, with demo requests addressed to stella@cribdesk.ai. The Capture → Connect → Follow through walkthrough uses scroll transitions and supports reduced-motion preferences. Photo credits are recorded in `public/images/photo-credits.json`; names and conversations are illustrative.
 
-- [Apple App Store badge](https://developer.apple.com/assets/elements/badges/download-on-the-app-store.svg), from [Apple’s marketing resources](https://developer.apple.com/app-store/marketing/guidelines/).
-- [Google Play badge](https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png), from [Google Play’s brand resources](https://developer.android.com/distribute/marketing-tools/brand-guidelines).
-
-The badges are informational until the native apps have published store listings.
+`/`, `/early/[code]`, and `/join/[code]` use this design and the existing waitlist integration. Referral routes pass their invite code into the signup form. `/studio` and `/explore` remain no-index aliases of the current design. The retired landing-page designs have been removed.

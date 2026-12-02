@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import dynamic from "next/dynamic";
 import {
   useCallback,
@@ -24,13 +24,7 @@ import { SignupForm } from "../signup-form";
 import s from "./studio-landing.module.css";
 import { ProductStories, WorkflowPreview } from "./product-stories";
 import { HeroShowing } from "./hero-showing";
-
-const demoHref = `mailto:stella@cribdesk.ai?${new URLSearchParams({
-  subject: "CribDesk demo request",
-  body: "Hi Stella,\n\nI’d like a demo of CribDesk.\n\nName: \nBrokerage: \nWhat I’d like to explore: \nPreferred times and time zone: \n\nThank you!",
-})
-  .toString()
-  .replace(/\+/g, "%20")}`;
+import { ContactDrawer } from "../contact-drawer";
 
 const ShowingTour = dynamic(() => import("../showing-tour"), { ssr: false });
 const subscribeMotion = (callback: () => void) => {
@@ -72,6 +66,15 @@ function Wordmark() {
   );
 }
 
+function FooterLinkLabel({ children }: { children: string }) {
+  const { pending } = useLinkStatus();
+  return (
+    <span data-pending={pending || undefined} aria-busy={pending}>
+      {children}
+    </span>
+  );
+}
+
 export function StudioLanding({ referralCode }: { referralCode?: string }) {
   const root = useRef<HTMLDivElement>(null);
   const story = useRef<HTMLElement>(null);
@@ -79,6 +82,8 @@ export function StudioLanding({ referralCode }: { referralCode?: string }) {
   const [chapter, setChapter] = useState(0);
   const [menu, setMenu] = useState(false);
   const [tour, setTour] = useState(false);
+  const [contact, setContact] = useState(false);
+  const [demo, setDemo] = useState(false);
   const reduced = useSyncExternalStore(
     subscribeMotion,
     motionSnapshot,
@@ -86,6 +91,8 @@ export function StudioLanding({ referralCode }: { referralCode?: string }) {
   );
   const still = reduced;
   const closeTour = useCallback(() => setTour(false), []);
+  const closeContact = useCallback(() => setContact(false), []);
+  const closeDemo = useCallback(() => setDemo(false), []);
   const changeChapter = useCallback((index: number) => {
     if (index === currentChapter.current) return;
     story.current?.style.setProperty(
@@ -244,9 +251,15 @@ export function StudioLanding({ referralCode }: { referralCode?: string }) {
               <a className={s.primary} href="#access">
                 Get early access <ArrowRight size={18} aria-hidden="true" />
               </a>
-              <a className={s.demoButton} href={demoHref}>
+              <button
+                type="button"
+                className={s.demoButton}
+                aria-haspopup="dialog"
+                aria-expanded={demo}
+                onClick={() => setDemo(true)}
+              >
                 Request a demo <ArrowRight size={18} aria-hidden="true" />
-              </a>
+              </button>
             </div>
             <span className={s.launchNote}>
               Join the waitlist. Be first to know when access opens.
@@ -402,10 +415,16 @@ export function StudioLanding({ referralCode }: { referralCode?: string }) {
             <span className={s.accessNote}>
               Pre-launch. We’ll email you when your access is ready.
             </span>
-            <a className={s.demoContact} href={demoHref}>
+            <button
+              type="button"
+              className={s.demoContact}
+              aria-haspopup="dialog"
+              aria-expanded={demo}
+              onClick={() => setDemo(true)}
+            >
               Prefer a walkthrough? <strong>Request a demo</strong>{" "}
               <ArrowRight size={16} aria-hidden="true" />
-            </a>
+            </button>
           </div>
           <div className={s.founding} data-signal>
             <span className={s.eyebrow}>THE FOUNDING CIRCLE</span>
@@ -488,9 +507,21 @@ export function StudioLanding({ referralCode }: { referralCode?: string }) {
             Made for the relationship.
           </p>
           <nav aria-label="Footer navigation">
-            <Link href="/privacy">Privacy</Link>
-            <Link href="/terms">Terms</Link>
-            <a href="mailto:support@cribdesk.ai">Get in touch</a>
+            <Link href="/privacy" className={s.footerAction}>
+              <FooterLinkLabel>Privacy</FooterLinkLabel>
+            </Link>
+            <Link href="/terms" className={s.footerAction}>
+              <FooterLinkLabel>Terms</FooterLinkLabel>
+            </Link>
+            <button
+              type="button"
+              className={s.footerAction}
+              aria-haspopup="dialog"
+              aria-expanded={contact}
+              onClick={() => setContact(true)}
+            >
+              Get in touch
+            </button>
           </nav>
         </div>
         <div className={s.footerBottom}>
@@ -498,6 +529,8 @@ export function StudioLanding({ referralCode }: { referralCode?: string }) {
         </div>
       </footer>
       {tour && <ShowingTour motionOff={still} onClose={closeTour} />}
+      <ContactDrawer open={contact} onClose={closeContact} />
+      <ContactDrawer open={demo} onClose={closeDemo} intent="demo" />
     </div>
   );
 }

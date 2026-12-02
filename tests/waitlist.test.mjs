@@ -12,17 +12,47 @@ const member = {
   inviteBoost: 700,
   milestoneMax: 8,
   milestones: [{ threshold: 2, reward: "Early access", unlocked: true }],
+  shareUrl: "http://localhost:9000/joined?code=MAYA204718",
+  shareMessage: "Join me: http://localhost:9000/joined?code=MAYA204718",
+};
+const publicMember = {
+  ...member,
   shareUrl: "https://cribdesk.ai/early/MAYA204718",
-  shareMessage: "Join me: https://cribdesk.ai/early/MAYA204718",
+  statusUrl: "https://cribdesk.ai/joined?code=MAYA204718",
+  shareMessage:
+    "I’m joining CribDesk, an AI co-agent for real estate agents that turns showing notes into client context and follow-up drafts. Join me: https://cribdesk.ai/early/MAYA204718",
 };
 let lastSignup;
 let signupRequests = 0;
+let contactRequests = 0;
+let lastContact;
 let app;
 let logs = "";
 let origin;
 const backend = createServer(async (req, res) => {
   const url = new URL(req.url, "http://localhost");
   res.setHeader("content-type", "application/json");
+  if (url.pathname === "/contact" && req.method === "POST") {
+    let raw = "";
+    for await (const chunk of req) raw += chunk;
+    lastContact = JSON.parse(raw);
+    contactRequests++;
+    assert.equal(req.headers.authorization, "Bearer contact-test-token");
+    if (lastContact.email === "limited@example.com") {
+      res.statusCode = 429;
+      return res.end(JSON.stringify({ success: false }));
+    }
+    if (lastContact.email === "broken@example.com") {
+      res.statusCode = 502;
+      return res.end("<html>Service unavailable</html>");
+    }
+    if (lastContact.email === "unconfirmed@example.com") {
+      return res.end(
+        JSON.stringify({ success: false, message: "Private backend detail" }),
+      );
+    }
+    return res.end(JSON.stringify({ success: true }));
+  }
   const success = (data) =>
     res.end(
       JSON.stringify({ status: true, statusCode: 200, message: "OK", data }),
@@ -102,6 +132,8 @@ before(async () => {
       env: {
         ...process.env,
         WAITLIST_API_URL: `http://127.0.0.1:${backend.address().port}`,
+        CONTACT_API_URL: `http://127.0.0.1:${backend.address().port}/contact`,
+        CONTACT_API_TOKEN: "contact-test-token",
         NEXT_TELEMETRY_DISABLED: "1",
       },
       stdio: ["ignore", "pipe", "pipe"],
@@ -149,7 +181,7 @@ test("reads the real API envelope for count, referrer, and status", async () => 
   });
   assert.deepEqual(
     await (await fetch(`${origin}/api/waitlist?code=${member.code}`)).json(),
-    member,
+    publicMember,
   );
   assert.equal(
     (
@@ -173,7 +205,7 @@ test("reads the real API envelope for count, referrer, and status", async () => 
   );
 });
 
-test("new and duplicate signup preserve the backend's code, rewards, and sharing data", async () => {
+test("new and duplicate signup preserve membership and replace broken backend links with public invitations", async () => {
   const payload = {
     email: " new@example.com ",
     ref: member.code,
@@ -184,11 +216,17 @@ test("new and duplicate signup preserve the backend's code, rewards, and sharing
   const created = await post(payload);
   assert.equal(created.status, 201);
   assert.equal(created.headers.get("cache-control"), "no-store");
-  assert.deepEqual(await created.json(), { ...member, alreadyJoined: false });
+  assert.deepEqual(await created.json(), {
+    ...publicMember,
+    alreadyJoined: false,
+  });
   assert.deepEqual(lastSignup, { ...payload, email: "new@example.com" });
   const duplicate = await post({ email: "existing@example.com" });
   assert.equal(duplicate.status, 200);
-  assert.deepEqual(await duplicate.json(), { ...member, alreadyJoined: true });
+  assert.deepEqual(await duplicate.json(), {
+    ...publicMember,
+    alreadyJoined: true,
+  });
 });
 
 test("rejects invalid input and honeypot before contacting the API", async () => {
@@ -232,4 +270,103 @@ test("both referral paths render the landing form and confirmation route renders
     (await fetch(`${origin}/joined?code=${member.code}`)).status,
     200,
   );
+});
+
+function postContact(payload, extraHeaders = {}) {
+  return fetch(`${origin}/api/contact`, {
+    method: "POST",
+    headers: { "content-type": "application/json", origin, ...extraHeaders },
+    body: JSON.stringify(payload),
+  });
+}
+
+test("contact messages use Stella's fixed address and only succeed after backend acceptance", async () => {
+  const response = await postContact({
+    email: " visitor@example.com ",
+    name: " Visitor ",
+    message: " A product question. ",
+    to: "unwanted@example.com",
+    website: "",
+  });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  assert.deepEqual(await response.json(), { success: true });
+  assert.deepEqual(lastContact, {
+    to: "stella@cribdesk.ai",
+    email: "visitor@example.com",
+    name: "Visitor",
+    message: "A product question.",
+    source: "landing-page-contact",
+  });
+});
+
+test("invalid contact submissions never reach the delivery service", async () => {
+  const before = contactRequests;
+  for (const payload of [
+    null,
+    [],
+    { email: "bad", message: "Hello" },
+    { email: "v@example.com", message: " " },
+    { email: "v@example.com", message: "x".repeat(2001) },
+    { email: "v@example.com", message: "Hello", name: 7 },
+    { email: "v@example.com", message: "Hello", website: "bot" },
+    { email: "v@example.com", intent: "unknown", message: "Hello" },
+    { email: "v@example.com", intent: "demo", message: 42 },
+  ]) {
+    assert.equal((await postContact(payload)).status, 400);
+  }
+  assert.equal(
+    (
+      await postContact(
+        { email: "v@example.com", message: "Hello" },
+        { origin: "https://unrelated.example" },
+      )
+    ).status,
+    403,
+  );
+  assert.equal(
+    (await postContact({ email: "v@example.com", message: "x".repeat(17000) }))
+      .status,
+    413,
+  );
+  assert.equal(contactRequests, before);
+});
+
+test("demo requests need only an email and preserve optional details", async () => {
+  const response = await postContact({
+    email: "visitor@example.com",
+    intent: "demo",
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { success: true });
+  assert.deepEqual(lastContact, {
+    to: "stella@cribdesk.ai",
+    email: "visitor@example.com",
+    name: "",
+    message: "I’d like a demo of CribDesk.",
+    intent: "demo",
+    source: "landing-page-demo",
+  });
+  const detailed = await postContact({
+    email: "visitor@example.com",
+    intent: "demo",
+    message: " Tour planning. Friday afternoon, WAT. ",
+  });
+  assert.equal(detailed.status, 200);
+  assert.equal(lastContact.message, "Tour planning. Friday afternoon, WAT.");
+});
+
+test("contact delivery failures and non-confirmations cannot appear as success", async () => {
+  for (const [email, status] of [
+    ["limited@example.com", 429],
+    ["broken@example.com", 502],
+    ["unconfirmed@example.com", 502],
+  ]) {
+    const response = await postContact({ email, message: "Question" });
+    assert.equal(response.status, status);
+    const result = await response.json();
+    assert.equal(result.success, undefined);
+    assert.match(result.error, /Stella/);
+    assert.doesNotMatch(result.error, /Private backend detail/);
+  }
 });

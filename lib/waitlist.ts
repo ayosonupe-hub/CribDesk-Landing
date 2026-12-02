@@ -1,3 +1,5 @@
+import { waitlistLinks } from "./waitlist-links";
+
 /** Public CribDesk API contract, documented at https://cribdesk.vercel.app/docs. */
 export type WaitlistMember = {
   code: string;
@@ -76,8 +78,11 @@ export function getCount() {
   return request<{ count: number }>("/count");
 }
 
-export function getMember(code: string) {
-  return request<WaitlistMember>(`/status?code=${encodeURIComponent(code)}`);
+export async function getMember(code: string) {
+  const member = await request<WaitlistMember>(
+    `/status?code=${encodeURIComponent(code)}`,
+  );
+  return { ...member, ...waitlistLinks(member.code) };
 }
 
 export function getReferrer(code: string) {
@@ -86,6 +91,10 @@ export function getReferrer(code: string) {
   );
 }
 
-export function joinWaitlist(input: WaitlistJoin) {
-  return request<WaitlistMember & { alreadyJoined: boolean }>("", input);
+export async function joinWaitlist(input: WaitlistJoin) {
+  const member = await request<WaitlistMember & { alreadyJoined: boolean }>(
+    "",
+    input,
+  );
+  return { ...member, ...waitlistLinks(member.code) };
 }

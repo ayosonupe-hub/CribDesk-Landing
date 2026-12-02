@@ -462,7 +462,7 @@ export function SharedSections() {
             </h2>
             <p>
               Something else? Write to{" "}
-              <a href="mailto:support@cribdesk.ai">support@cribdesk.ai</a>.
+              <a href="mailto:stella@cribdesk.ai">stella@cribdesk.ai</a>.
             </p>
           </div>
           <div className="faq-list">
@@ -497,7 +497,7 @@ export function SiteFooter() {
           <a href="#features">Features</a>
           <a href="#day">How it works</a>
           <a href="#faq">FAQ</a>
-          <a href="mailto:support@cribdesk.ai">Contact</a>
+          <a href="mailto:stella@cribdesk.ai">Contact</a>
         </div>
         <div className="footer-bottom">
           <span>© 2026 CribDesk</span>

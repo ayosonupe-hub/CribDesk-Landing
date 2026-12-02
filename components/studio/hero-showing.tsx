@@ -76,9 +76,6 @@ export function HeroShowing({ motionOff }: { motionOff: boolean }) {
         </span>
         <p>“{frame.words}”</p>
       </div>
-      <span className={s.photoCredit}>
-        Photography · {frame.photo < 2 ? "RDNE Stock project" : "Gustavo Fring"}
-      </span>
     </div>
   );
 }
